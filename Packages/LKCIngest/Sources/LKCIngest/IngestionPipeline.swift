@@ -211,20 +211,15 @@ public final class IngestionPipeline: Sendable {
                 let entities = try await mlx.extractEntities(text: parsed.text)
 
                 // 7. Auto-link to graph
-                let edges = try await graphEngine.autoLink(document: doc, entities: entities)
+                let linkResult = try await graphEngine.autoLink(document: doc, entities: entities)
 
-                nodesCreated += entities.count
-                edgesCreated += edges.count
+                nodesCreated += linkResult.newNodeCount
+                edgesCreated += linkResult.edges.count
                 processed += 1
 
                 progress(.fileCompleted(
                     filename: file.lastPathComponent,
                     entities: entities.count
-                ))
-                progress(.overallProgress(
-                    completed: index + 1,
-                    total: files.count,
-                    percent: Double(index + 1) / Double(files.count) * 100
                 ))
             } catch {
                 failed += 1
@@ -236,6 +231,13 @@ public final class IngestionPipeline: Sendable {
                     )
                 ))
             }
+
+            // Emit progress for both success and failure
+            progress(.overallProgress(
+                completed: index + 1,
+                total: files.count,
+                percent: Double(index + 1) / Double(files.count) * 100
+            ))
         }
 
         // Detect courses from ingested documents
@@ -307,7 +309,7 @@ public final class IngestionPipeline: Sendable {
         // Extract entities and auto-link (best-effort)
         do {
             let entities = try await mlx.extractEntities(text: parsed.text)
-            let _ = try await graphEngine.autoLink(document: created, entities: entities)
+            _ = try await graphEngine.autoLink(document: created, entities: entities)
         } catch {
             // Entity extraction failure is non-fatal for single-file ingestion
         }

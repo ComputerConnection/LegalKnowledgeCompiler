@@ -48,8 +48,9 @@ public struct AutoLinker: Sendable {
     ///   - document: The source ``Document`` from which entities were extracted.
     ///   - entities: The array of ``ExtractedEntity`` values to link.
     /// - Returns: An array of ``GraphEdge`` values that were created during linking.
-    public func link(document: Document, entities: [ExtractedEntity]) async throws -> [GraphEdge] {
+    public func link(document: Document, entities: [ExtractedEntity]) async throws -> (edges: [GraphEdge], newNodeCount: Int) {
         var createdEdges: [GraphEdge] = []
+        var newNodeCount = 0
 
         // Ensure a document-representative node exists in the graph
         let docNode = GraphNode(
@@ -182,6 +183,7 @@ public struct AutoLinker: Sendable {
                 try await db.write { database in
                     try NodeRepository().create(in: database, node: newNode)
                 }
+                newNodeCount += 1
 
                 // Create an edge from the new node to the document node
                 let edge = GraphEdge(
@@ -208,6 +210,6 @@ public struct AutoLinker: Sendable {
             }
         }
 
-        return createdEdges
+        return (edges: createdEdges, newNodeCount: newNodeCount)
     }
 }

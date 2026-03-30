@@ -171,8 +171,8 @@ public final class GraphEngine: Sendable {
     /// - Parameters:
     ///   - document: The source ``Document`` being processed.
     ///   - entities: The array of ``ExtractedEntity`` values found in the document.
-    /// - Returns: An array of ``GraphEdge`` values that were created.
-    public func autoLink(document: Document, entities: [ExtractedEntity]) async throws -> [GraphEdge] {
+    /// - Returns: A tuple of (edges created, number of new nodes created).
+    public func autoLink(document: Document, entities: [ExtractedEntity]) async throws -> (edges: [GraphEdge], newNodeCount: Int) {
         let autoLinker = AutoLinker(db: db, embeddingProvider: embeddingProvider)
         return try await autoLinker.link(document: document, entities: entities)
     }
