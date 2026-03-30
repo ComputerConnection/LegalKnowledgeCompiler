@@ -153,6 +153,12 @@ public struct DocumentRepository: Sendable {
 
     // MARK: - Queries
 
+    /// Returns all documents ordered by most recently ingested first.
+    public func listAll(in db: Database) throws -> [Document] {
+        let rows = try Row.fetchAll(db, sql: "SELECT * FROM documents ORDER BY ingested_at DESC")
+        return rows.map(Self.documentFromRow)
+    }
+
     /// Finds all documents belonging to a given course.
     ///
     /// - Parameters:

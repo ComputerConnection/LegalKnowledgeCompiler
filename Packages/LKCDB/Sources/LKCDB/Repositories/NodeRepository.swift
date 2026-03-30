@@ -183,6 +183,16 @@ public struct NodeRepository: Sendable {
         return rows.map(Self.nodeFromRow)
     }
 
+    /// Finds all graph nodes originating from a given source document.
+    public func findBySourceDoc(in db: Database, documentId: String) throws -> [GraphNode] {
+        let rows = try Row.fetchAll(
+            db,
+            sql: "SELECT * FROM graph_nodes WHERE source_doc_id = ? ORDER BY name",
+            arguments: [documentId]
+        )
+        return rows.map(Self.nodeFromRow)
+    }
+
     /// Finds all graph nodes with a given canonical name.
     ///
     /// - Parameters:
