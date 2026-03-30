@@ -140,7 +140,7 @@ public final class SocraticEngine: Sendable {
             citations: nil,
             tokenCount: nil,
             createdAt: Date(),
-            sequence: history.count
+            sequence: (history.last?.sequence ?? -1) + 1
         )
         let assistantMessage = Message(
             id: UUID().uuidString,
@@ -150,7 +150,7 @@ public final class SocraticEngine: Sendable {
             citations: citations,
             tokenCount: nil,
             createdAt: Date(),
-            sequence: history.count + 1
+            sequence: (history.last?.sequence ?? -1) + 2
         )
 
         try await conversationManager.addMessage(userMessage)
