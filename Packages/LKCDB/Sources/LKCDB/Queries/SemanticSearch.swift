@@ -2,38 +2,6 @@ import Foundation
 import GRDB
 import LKCCore
 
-/// Filter criteria for narrowing search results by node properties.
-public struct NodeFilter: Sendable {
-    /// If set, only return results matching this node type.
-    public var nodeType: NodeType?
-    /// If set, only return results belonging to this course.
-    public var courseId: String?
-
-    public init(nodeType: NodeType? = nil, courseId: String? = nil) {
-        self.nodeType = nodeType
-        self.courseId = courseId
-    }
-}
-
-/// A single hybrid search result combining FTS5 and vector similarity scores.
-public struct SearchResult: Sendable {
-    /// The matching graph node.
-    public let node: GraphNode
-    /// The FTS5 relevance score (lower is more relevant; 0 if no FTS match).
-    public let ftsScore: Double
-    /// The cosine similarity score (higher is more similar; 0 if no embedding match).
-    public let vectorScore: Float
-    /// The combined hybrid score used for ranking.
-    public let combinedScore: Double
-
-    public init(node: GraphNode, ftsScore: Double, vectorScore: Float, combinedScore: Double) {
-        self.node = node
-        self.ftsScore = ftsScore
-        self.vectorScore = vectorScore
-        self.combinedScore = combinedScore
-    }
-}
-
 /// Provides hybrid search combining FTS5 full-text search with vector similarity.
 ///
 /// When both a text query and a query embedding are provided, results are scored
@@ -136,13 +104,15 @@ public struct SemanticSearch: Sendable {
                 """
             var ftsArguments: [DatabaseValueConvertible?] = [query]
 
-            if let nodeType = filter?.nodeType {
-                ftsSQL += " AND n.node_type = ?"
-                ftsArguments.append(nodeType.rawValue)
+            if let nodeTypes = filter?.nodeTypes, !nodeTypes.isEmpty {
+                let placeholders = nodeTypes.map { _ in "?" }.joined(separator: ", ")
+                ftsSQL += " AND n.node_type IN (\(placeholders))"
+                ftsArguments.append(contentsOf: nodeTypes.map(\.rawValue))
             }
-            if let courseId = filter?.courseId {
-                ftsSQL += " AND n.course_id = ?"
-                ftsArguments.append(courseId)
+            if let courseIds = filter?.courseIds, !courseIds.isEmpty {
+                let placeholders = courseIds.map { _ in "?" }.joined(separator: ", ")
+                ftsSQL += " AND n.course_id IN (\(placeholders))"
+                ftsArguments.append(contentsOf: courseIds)
             }
 
             ftsSQL += " ORDER BY fts.rank LIMIT ?"
@@ -176,20 +146,24 @@ public struct SemanticSearch: Sendable {
             var embArguments: [DatabaseValueConvertible?] = []
 
             // If we have a filter, we need to join with graph_nodes
-            if filter?.nodeType != nil || filter?.courseId != nil {
+            let hasNodeTypes = filter?.nodeTypes != nil && !(filter?.nodeTypes?.isEmpty ?? true)
+            let hasCourseIds = filter?.courseIds != nil && !(filter?.courseIds?.isEmpty ?? true)
+            if hasNodeTypes || hasCourseIds {
                 embSQL = """
                     SELECT emb.source_id, emb.embedding
                     FROM embeddings emb
                     JOIN graph_nodes n ON n.id = emb.source_id
                     WHERE emb.source_type = 'node'
                     """
-                if let nodeType = filter?.nodeType {
-                    embSQL += " AND n.node_type = ?"
-                    embArguments.append(nodeType.rawValue)
+                if let nodeTypes = filter?.nodeTypes, !nodeTypes.isEmpty {
+                    let placeholders = nodeTypes.map { _ in "?" }.joined(separator: ", ")
+                    embSQL += " AND n.node_type IN (\(placeholders))"
+                    embArguments.append(contentsOf: nodeTypes.map(\.rawValue))
                 }
-                if let courseId = filter?.courseId {
-                    embSQL += " AND n.course_id = ?"
-                    embArguments.append(courseId)
+                if let courseIds = filter?.courseIds, !courseIds.isEmpty {
+                    let placeholders = courseIds.map { _ in "?" }.joined(separator: ", ")
+                    embSQL += " AND n.course_id IN (\(placeholders))"
+                    embArguments.append(contentsOf: courseIds)
                 }
             }
 
@@ -227,14 +201,17 @@ public struct SemanticSearch: Sendable {
         var results: [SearchResult] = scoreMap.values.map { entry in
             let combined = (ftsWeight * entry.ftsScore) + (vectorWeight * Double(entry.vectorScore))
             return SearchResult(
-                node: entry.node,
-                ftsScore: entry.ftsScore,
-                vectorScore: entry.vectorScore,
-                combinedScore: combined
+                id: entry.node.id,
+                nodeId: entry.node.id,
+                documentId: nil,
+                title: entry.node.name,
+                excerpt: entry.node.description ?? "",
+                score: combined,
+                source: .hybrid
             )
         }
 
-        results.sort { $0.combinedScore > $1.combinedScore }
+        results.sort { $0.score > $1.score }
         return Array(results.prefix(topK))
     }
 }
