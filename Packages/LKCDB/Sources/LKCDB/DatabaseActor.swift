@@ -16,11 +16,13 @@ public actor DatabaseActor {
     /// - Throws: A GRDB `DatabaseError` if the database cannot be opened or migrated.
     public init(path: String) throws {
         var config = Configuration()
+        #if DEBUG
         config.prepareDatabase { db in
             db.trace { print("SQL: \($0)") }
         }
+        #endif
         dbPool = try DatabasePool(path: path, configuration: config)
-        try migrator.migrate(dbPool)
+        try Migrations.migrate(dbPool)
     }
 
     /// Creates an in-memory database actor, primarily for testing.
@@ -29,15 +31,7 @@ public actor DatabaseActor {
     /// - Throws: A GRDB `DatabaseError` if the database cannot be created or migrated.
     public init(inMemory: Bool = true) throws {
         dbPool = try DatabasePool(path: ":memory:")
-        try migrator.migrate(dbPool)
-    }
-
-    private var migrator: DatabaseMigrator {
-        var migrator = DatabaseMigrator()
-        migrator.registerMigration("v1") { db in
-            try SchemaV1.create(in: db)
-        }
-        return migrator
+        try Migrations.migrate(dbPool)
     }
 
     /// Performs a read-only database access.
