@@ -70,7 +70,10 @@ public final class SocraticEngine: Sendable {
         scope: ConversationScope?,
         onToken: @escaping @Sendable (String) -> Void
     ) async throws -> SocraticResponse {
-        // 1. Get or create conversation
+        // 1. Check guardrails on input (before expensive operations)
+        try GuardrailChecker.validateInput(question: question)
+
+        // 2. Get or create conversation
         let convId = conversationId ?? UUID().uuidString
         let _ = try await conversationManager.getOrCreate(
             id: convId,
@@ -78,25 +81,25 @@ public final class SocraticEngine: Sendable {
             topicNodeId: scope?.topicNodeId
         )
 
-        // 2. Retrieve relevant context via RAG pipeline
+        // 3. Retrieve relevant context via RAG pipeline
         let retrievedSources = try await ragPipeline.retrieve(
             query: question,
             scope: scope,
             topK: 5
         )
 
-        // 3. Build context string from retrieved sources
+        // 4. Build context string from retrieved sources
         let contextString = retrievedSources.map { result in
             "[\(result.title)] (Source ID: \(result.id))\n\(result.excerpt)"
         }.joined(separator: "\n\n---\n\n")
 
-        // 4. Get conversation history
+        // 5. Get conversation history
         let history = try await conversationManager.getHistory(
             conversationId: convId,
             maxMessages: 10
         )
 
-        // 5. Build messages for the cloud provider
+        // 6. Build messages for the cloud provider
         let (systemPrompt, messages) = SocraticPrompt.buildMessages(
             context: contextString,
             conversationHistory: history.map { msg in
@@ -104,9 +107,6 @@ public final class SocraticEngine: Sendable {
             },
             userQuestion: question
         )
-
-        // 6. Check guardrails on input
-        try GuardrailChecker.validateInput(question: question)
 
         // 7. Stream response from cloud provider
         var fullResponse = ""
@@ -122,7 +122,7 @@ public final class SocraticEngine: Sendable {
             onToken(chunk.text)
         }
 
-        // 8. Post-process: extract citations
+        // 8. Extract citations
         let citations = CitationFormatter.extractCitations(
             from: fullResponse,
             sources: retrievedSources
