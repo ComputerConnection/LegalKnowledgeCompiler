@@ -156,6 +156,12 @@ public final class SocraticEngine: Sendable {
         try await conversationManager.addMessage(userMessage)
         try await conversationManager.addMessage(assistantMessage)
 
+        // Auto-title the conversation with the first question
+        if history.isEmpty {
+            let title = String(question.prefix(60)) + (question.count > 60 ? "..." : "")
+            try? await conversationManager.updateTitle(conversationId: convId, title: title)
+        }
+
         return SocraticResponse(
             message: assistantMessage,
             citations: citations,
@@ -180,6 +186,16 @@ public final class SocraticEngine: Sendable {
             messageId: messageId,
             targetNodeIds: targetNodeIds
         )
+    }
+
+    /// Retrieves the message history for a conversation.
+    ///
+    /// - Parameters:
+    ///   - conversationId: The conversation ID.
+    ///   - maxMessages: Maximum number of recent messages to return.
+    /// - Returns: An array of ``Message`` values in chronological order.
+    public func getHistory(conversationId: String, maxMessages: Int = 50) async throws -> [Message] {
+        try await conversationManager.getHistory(conversationId: conversationId, maxMessages: maxMessages)
     }
 
     /// Lists conversations, optionally filtered by course.

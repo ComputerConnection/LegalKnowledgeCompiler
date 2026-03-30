@@ -16,6 +16,9 @@ let package = Package(
     ],
     targets: [
         .target(name: "LKCDialog", dependencies: ["LKCCore", "LKCDB", "LKCML", "LKCNet", "LKCGraph"]),
-        .testTarget(name: "LKCDialogTests", dependencies: ["LKCDialog"]),
+        .testTarget(
+            name: "LKCDialogTests",
+            dependencies: ["LKCDialog", "LKCCore", "LKCDB", "LKCML", "LKCNet", "LKCGraph"]
+        ),
     ]
 )

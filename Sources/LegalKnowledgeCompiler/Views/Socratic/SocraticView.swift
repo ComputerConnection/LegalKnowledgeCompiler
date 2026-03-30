@@ -3,6 +3,7 @@ import LKCCore
 
 struct SocraticView: View {
     @Environment(SocraticViewModel.self) private var vm
+    @Environment(DependencyContainer.self) private var container
     @State private var inputText: String = ""
     @State private var selectedConversationId: String?
 
@@ -37,6 +38,11 @@ struct SocraticView: View {
                     }
                     .padding(.vertical, 2)
                 }
+                .onChange(of: selectedConversationId) { _, newId in
+                    if let newId {
+                        Task { await vm.selectConversation(id: newId) }
+                    }
+                }
             }
             .frame(width: 220)
 
@@ -55,11 +61,12 @@ struct SocraticView: View {
                                 }
 
                                 if vm.isStreaming {
-                                    HStack {
+                                    HStack(alignment: .top) {
                                         ProgressView()
                                             .scaleEffect(0.7)
                                         Text(vm.streamingText)
                                             .font(.body)
+                                            .textSelection(.enabled)
                                     }
                                     .padding()
                                     .id("streaming")
@@ -71,6 +78,9 @@ struct SocraticView: View {
                             if let lastId = vm.messages.last?.id {
                                 proxy.scrollTo(lastId, anchor: .bottom)
                             }
+                        }
+                        .onChange(of: vm.streamingText) { _, _ in
+                            proxy.scrollTo("streaming", anchor: .bottom)
                         }
                     }
 
@@ -102,8 +112,6 @@ struct SocraticView: View {
         }
     }
 
-    @Environment(DependencyContainer.self) private var container
-
     private var apiKeyRequiredView: some View {
         ContentUnavailableView {
             Label("API Key Required", systemImage: "key")
@@ -121,7 +129,7 @@ struct SocraticView: View {
         guard !text.isEmpty else { return }
         inputText = ""
         Task {
-            await vm.ask(question: text, conversationId: selectedConversationId)
+            await vm.ask(question: text)
         }
     }
 }
@@ -142,11 +150,12 @@ struct MessageBubble: View {
                     HStack {
                         ForEach(citations, id: \.index) { citation in
                             Button("[\(citation.index)]") {
-                                // TODO: Navigate to source
+                                // TODO: Navigate to source document
                             }
                             .font(.caption)
                             .buttonStyle(.plain)
                             .foregroundStyle(.accent)
+                            .help(citation.documentTitle)
                         }
                     }
                 }

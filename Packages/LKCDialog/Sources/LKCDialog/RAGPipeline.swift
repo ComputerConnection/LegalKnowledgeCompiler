@@ -59,10 +59,23 @@ public struct RAGPipeline: Sendable {
                 searchText: nil
             )
         }
-        return try await graphEngine.hybridSearch(
-            query: query,
-            filter: filter,
-            topK: topK
-        )
+        // Try hybrid search first; fall back to FTS-only when embeddings aren't available.
+        // If FTS also fails (e.g., empty graph), return empty results so dialogue still works.
+        do {
+            return try await graphEngine.hybridSearch(
+                query: query,
+                filter: filter,
+                topK: topK
+            )
+        } catch {
+            do {
+                return try await graphEngine.fullTextSearch(
+                    query: query,
+                    filter: filter
+                )
+            } catch {
+                return []
+            }
+        }
     }
 }

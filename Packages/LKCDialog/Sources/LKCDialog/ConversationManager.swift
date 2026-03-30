@@ -79,6 +79,17 @@ public struct ConversationManager: Sendable {
         }
     }
 
+    /// Updates a conversation's title.
+    ///
+    /// - Parameters:
+    ///   - conversationId: The conversation to update.
+    ///   - title: The new title string.
+    public func updateTitle(conversationId: String, title: String) async throws {
+        try await db.write { db in
+            try ConversationRepository().updateTitle(in: db, id: conversationId, title: title)
+        }
+    }
+
     /// Lists conversations, optionally filtered by course.
     ///
     /// - Parameter courseId: A course ID to filter by, or `nil` for all conversations.

@@ -132,6 +132,19 @@ public struct ConversationRepository: Sendable {
         return rows.map(Self.conversationFromRow)
     }
 
+    /// Updates a conversation's title and updated_at timestamp.
+    ///
+    /// - Parameters:
+    ///   - db: An open database connection.
+    ///   - id: The conversation ID to update.
+    ///   - title: The new title.
+    public func updateTitle(in db: Database, id: String, title: String) throws {
+        try db.execute(
+            sql: "UPDATE conversations SET title = ?, updated_at = ? WHERE id = ?",
+            arguments: [title, Self.dateToString(Date()), id]
+        )
+    }
+
     /// Deletes a conversation and all its messages (via CASCADE).
     ///
     /// - Parameters:

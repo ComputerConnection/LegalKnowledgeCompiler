@@ -29,6 +29,24 @@ public final class SocraticViewModel {
     }
 
     @MainActor
+    public func selectConversation(id: String) async {
+        guard let engine = socraticEngine else { return }
+        currentConversationId = id
+        currentCitations = []
+        streamingText = ""
+
+        do {
+            messages = try await engine.getHistory(conversationId: id)
+            if let lastAssistant = messages.last(where: { $0.role == .assistant }),
+               let citations = lastAssistant.citations {
+                currentCitations = citations
+            }
+        } catch {
+            print("[SocraticViewModel] Failed to load conversation history: \(error)")
+        }
+    }
+
+    @MainActor
     public func startNewConversation() {
         currentConversationId = nil
         messages = []
@@ -37,16 +55,29 @@ public final class SocraticViewModel {
     }
 
     @MainActor
-    public func ask(question: String, conversationId: String?) async {
+    public func ask(question: String) async {
         guard let engine = socraticEngine else { return }
 
         isStreaming = true
         streamingText = ""
 
+        // Show user message immediately
+        let userMsg = Message(
+            id: UUID().uuidString,
+            conversationId: currentConversationId ?? "pending",
+            role: .user,
+            content: question,
+            citations: nil,
+            tokenCount: nil,
+            createdAt: Date(),
+            sequence: messages.count
+        )
+        messages.append(userMsg)
+
         do {
             let response = try await engine.ask(
                 question: question,
-                conversationId: conversationId ?? currentConversationId,
+                conversationId: currentConversationId,
                 scope: nil
             ) { [weak self] token in
                 Task { @MainActor in
@@ -56,45 +87,26 @@ public final class SocraticViewModel {
 
             currentConversationId = response.conversationId
             currentCitations = response.citations
-
-            // Reload messages for this conversation
-            if let convo = try? await engine.listConversations(courseId: nil)
-                .first(where: { $0.id == response.conversationId }) {
-                // Refresh conversations list
-                await loadConversations()
-            }
-
-            // Add messages directly
-            let userMsg = Message(
-                id: UUID().uuidString,
-                conversationId: response.conversationId,
-                role: .user,
-                content: question,
-                citations: nil,
-                tokenCount: nil,
-                createdAt: Date(),
-                sequence: messages.count
-            )
-            messages.append(userMsg)
             messages.append(response.message)
 
             isStreaming = false
             streamingText = ""
+
+            await loadConversations()
         } catch {
             isStreaming = false
             streamingText = ""
             print("[SocraticViewModel] Error: \(error)")
 
-            // Show error as assistant message
             let errorMsg = Message(
                 id: UUID().uuidString,
-                conversationId: conversationId ?? "error",
+                conversationId: currentConversationId ?? "error",
                 role: .assistant,
                 content: "I encountered an error: \(error.localizedDescription)",
                 citations: nil,
                 tokenCount: nil,
                 createdAt: Date(),
-                sequence: messages.count + 1
+                sequence: messages.count
             )
             messages.append(errorMsg)
         }
