@@ -1,0 +1,34 @@
+CASE BRIEF: Hadley v. Baxendale (1854)
+
+Court: Court of Exchequer, England
+Citation: 9 Exch. 341, 156 Eng. Rep. 145 (1854)
+
+FACTS:
+Hadley operated a mill in Gloucester. The mill's crankshaft broke, halting production. Hadley hired Baxendale's carrier service to deliver the broken shaft to the manufacturer as a model for a new one. Baxendale delayed delivery by several days. During the delay, the mill remained idle, causing Hadley to lose profits.
+
+ISSUE:
+Can a plaintiff recover consequential damages for breach of contract when those damages were not foreseeable to the breaching party at the time of contracting?
+
+HOLDING:
+No. Damages for breach of contract are limited to those that either:
+1. Arise naturally from the breach (general damages), OR
+2. Were reasonably contemplated by both parties at the time of contracting (special damages)
+
+RULE:
+The rule of Hadley v. Baxendale establishes the principle of foreseeability in contract damages. A breaching party is only liable for damages that were foreseeable at the time the contract was formed, not at the time of breach.
+
+This is the doctrine of contemplation of the parties.
+
+ANALYSIS:
+Baxendale did not know that the mill would be completely shut down during the delay. A reasonable carrier would assume the mill owner had a spare shaft or could obtain one elsewhere. Since the lost profits were not reasonably foreseeable to Baxendale, they are not recoverable.
+
+RELATED CASES:
+- Hicks v. Baines (general damages principle)
+- Victoria Laundry v. Newman Industries (1949) - extended Hadley to include imputed knowledge
+- Koufos v. Czarnikow (The Heron II) (1969) - refined the foreseeability standard
+
+RELATED CONCEPTS:
+- doctrine of expectation damages
+- principle of efficient breach
+- rule of mitigation
+- Due Process Clause limits on punitive damages
