@@ -73,16 +73,14 @@ public struct SemanticSearchQuery: Sendable {
             scored.append((id: embeddingId, sourceType: sourceType, sourceId: sourceId, text: chunkText, score: Double(similarity)))
         }
 
-        // Sort by descending similarity and take top-K
-        scored.sort { $0.score > $1.score }
-        let topResults = Array(scored.prefix(topK))
-
-        // Apply node filter if provided
-        var results: [SearchResult] = []
-        for item in topResults {
-            if let filter = filter {
-                if let courseIds = filter.courseIds, !courseIds.isEmpty {
-                    // Check if the source node belongs to one of the filtered courses
+        // Apply node filter BEFORE sorting/truncating to ensure topK results after filtering
+        if let filter = filter {
+            if let minConfidence = filter.minConfidence {
+                scored.removeAll { $0.score < minConfidence }
+            }
+            if let courseIds = filter.courseIds, !courseIds.isEmpty {
+                var filtered: [(id: String, sourceType: String, sourceId: String, text: String, score: Double)] = []
+                for item in scored {
                     if item.sourceType == "node" {
                         let nodeRows = try Row.fetchAll(db,
                             sql: "SELECT course_id FROM graph_nodes WHERE id = ?",
@@ -94,14 +92,19 @@ public struct SemanticSearchQuery: Sendable {
                             }
                         }
                     }
+                    filtered.append(item)
                 }
-                if let minConfidence = filter.minConfidence {
-                    if item.score < minConfidence { continue }
-                }
+                scored = filtered
             }
+        }
 
+        // Sort by descending similarity and take top-K
+        scored.sort { $0.score > $1.score }
+        let topResults = Array(scored.prefix(topK))
+
+        return topResults.map { item in
             let excerpt = String(item.text.prefix(300))
-            results.append(SearchResult(
+            return SearchResult(
                 id: item.id,
                 nodeId: item.sourceType == "node" ? item.sourceId : nil,
                 documentId: item.sourceType == "document" ? item.sourceId : nil,
@@ -109,10 +112,8 @@ public struct SemanticSearchQuery: Sendable {
                 excerpt: excerpt,
                 score: item.score,
                 source: .vector
-            ))
+            )
         }
-
-        return results
     }
 
     // MARK: - Full-Text Search
