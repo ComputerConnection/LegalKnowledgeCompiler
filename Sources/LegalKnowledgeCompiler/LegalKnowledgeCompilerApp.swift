@@ -64,7 +64,7 @@ struct APISettingsView: View {
     var body: some View {
         Form {
             SecureField("Claude API Key", text: $apiKey)
-            Text("Your API key is stored securely in the macOS Keychain.")
+            Text("Your API key is read from the LKC_CLAUDE_API_KEY environment variable.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
             Button("Save") {
