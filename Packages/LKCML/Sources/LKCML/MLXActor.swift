@@ -107,13 +107,13 @@ public actor MLXActor {
         let lowered = text.lowercased()
         let first500 = String(lowered.prefix(500))
 
-        if first500.contains("brief") || first500.contains("v.") && first500.contains("facts") {
+        if first500.contains("brief") || (first500.contains("v.") && first500.contains("facts")) {
             return .caseBrief
         }
         if first500.contains("outline") || first500.contains("table of contents") {
             return .outline
         }
-        if first500.contains("syllabus") || first500.contains("office hours") && first500.contains("grading") {
+        if first500.contains("syllabus") || (first500.contains("office hours") && first500.contains("grading")) {
             return .syllabus
         }
         if first500.contains("class notes") || first500.contains("lecture") {
