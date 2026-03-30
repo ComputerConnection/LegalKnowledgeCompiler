@@ -21,6 +21,26 @@ public struct SemanticSearch: Sendable {
         }
     }
 
+    // MARK: - FTS5 Sanitization
+
+    /// Sanitizes user input for safe use in FTS5 MATCH queries.
+    private func sanitizeFTSQuery(_ query: String) -> String? {
+        let stripped = query.unicodeScalars.filter { scalar in
+            CharacterSet.alphanumerics.contains(scalar) ||
+            CharacterSet.whitespaces.contains(scalar)
+        }
+        let cleaned = String(stripped)
+
+        let ftsOperators: Set<String> = ["AND", "OR", "NOT", "NEAR"]
+        let words = cleaned.split(separator: " ")
+            .map(String.init)
+            .filter { !ftsOperators.contains($0.uppercased()) }
+            .filter { !$0.isEmpty }
+
+        guard !words.isEmpty else { return nil }
+        return words.map { "\"\($0)\"" }.joined(separator: " ")
+    }
+
     // MARK: - Hybrid Search
 
     /// Performs a hybrid search combining FTS5 text matching with optional vector similarity.
@@ -57,14 +77,14 @@ public struct SemanticSearch: Sendable {
         var scoreMap: [String: (ftsScore: Double, vectorScore: Float, node: GraphNode)] = [:]
 
         // Step 1: FTS5 search on nodes_fts
-        if !query.isEmpty {
+        if !query.isEmpty, let sanitized = sanitizeFTSQuery(query) {
             var ftsSQL = """
                 SELECT n.*, fts.rank AS fts_rank
                 FROM graph_nodes n
                 JOIN nodes_fts fts ON n.rowid = fts.rowid
                 WHERE nodes_fts MATCH ?
                 """
-            var ftsArguments: [DatabaseValueConvertible?] = [query]
+            var ftsArguments: [DatabaseValueConvertible?] = [sanitized]
 
             if let nodeTypes = filter?.nodeTypes, !nodeTypes.isEmpty {
                 let placeholders = nodeTypes.map { _ in "?" }.joined(separator: ", ")

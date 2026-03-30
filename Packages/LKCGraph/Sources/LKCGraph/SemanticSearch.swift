@@ -223,6 +223,8 @@ public struct SemanticSearchQuery: Sendable {
         query: String,
         filter: NodeFilter?
     ) throws -> [SearchResult] {
+        guard let sanitized = sanitizeFTSQuery(query) else { return [] }
+
         var sql = """
             SELECT n.id, n.name, n.description, n.course_id, n.node_type,
                    rank AS fts_rank
@@ -230,7 +232,7 @@ public struct SemanticSearchQuery: Sendable {
             JOIN nodes_fts fts ON n.rowid = fts.rowid
             WHERE nodes_fts MATCH ?
             """
-        var arguments: [any DatabaseValueConvertible] = [query]
+        var arguments: [any DatabaseValueConvertible] = [sanitized]
 
         if let filter = filter {
             if let courseIds = filter.courseIds, !courseIds.isEmpty {
@@ -276,6 +278,8 @@ public struct SemanticSearchQuery: Sendable {
         query: String,
         filter: NodeFilter?
     ) throws -> [SearchResult] {
+        guard let sanitized = sanitizeFTSQuery(query) else { return [] }
+
         var sql = """
             SELECT d.id, d.title, d.raw_text, d.course_id,
                    rank AS fts_rank
@@ -283,7 +287,7 @@ public struct SemanticSearchQuery: Sendable {
             JOIN documents_fts fts ON d.rowid = fts.rowid
             WHERE documents_fts MATCH ?
             """
-        var arguments: [any DatabaseValueConvertible] = [query]
+        var arguments: [any DatabaseValueConvertible] = [sanitized]
 
         if let filter = filter {
             if let courseIds = filter.courseIds, !courseIds.isEmpty {
@@ -326,6 +330,28 @@ public struct SemanticSearchQuery: Sendable {
             return "doc:\(documentId)"
         }
         return result.id
+    }
+
+    /// Sanitizes user input for safe use in FTS5 MATCH queries.
+    ///
+    /// Strips FTS5 metacharacters (`*`, `^`, `"`, `(`, `)`) and boolean operators
+    /// (AND, OR, NOT, NEAR), then wraps each remaining word in double quotes for
+    /// literal matching. Returns `nil` if no searchable terms remain.
+    private func sanitizeFTSQuery(_ query: String) -> String? {
+        let stripped = query.unicodeScalars.filter { scalar in
+            CharacterSet.alphanumerics.contains(scalar) ||
+            CharacterSet.whitespaces.contains(scalar)
+        }
+        let cleaned = String(stripped)
+
+        let ftsOperators: Set<String> = ["AND", "OR", "NOT", "NEAR"]
+        let words = cleaned.split(separator: " ")
+            .map(String.init)
+            .filter { !ftsOperators.contains($0.uppercased()) }
+            .filter { !$0.isEmpty }
+
+        guard !words.isEmpty else { return nil }
+        return words.map { "\"\($0)\"" }.joined(separator: " ")
     }
 
     /// Computes cosine similarity between two float arrays.
