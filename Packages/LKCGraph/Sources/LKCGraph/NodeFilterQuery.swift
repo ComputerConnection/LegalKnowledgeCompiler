@@ -98,43 +98,6 @@ extension NodeRepository {
         }
 
         let rows = try Row.fetchAll(db, sql: sql, arguments: StatementArguments(arguments))
-        return rows.map { row in
-            nodeFromRow(row)
-        }
-    }
-
-    /// Maps a GRDB `Row` to a ``GraphNode``.
-    ///
-    /// This is a package-internal version of the row mapping function. The canonical
-    /// version lives in the LKCDB package's `NodeRepository`, but since the row
-    /// format is identical, we replicate the mapping here to avoid exposing LKCDB internals.
-    private func nodeFromRow(_ row: Row) -> GraphNode {
-        let iso8601Formatter: ISO8601DateFormatter = {
-            let formatter = ISO8601DateFormatter()
-            formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-            return formatter
-        }()
-
-        let metadataString: String? = row["metadata"]
-        var metadata: [String: String]?
-        if let metadataString,
-           let data = metadataString.data(using: .utf8),
-           let decoded = try? JSONDecoder().decode([String: String].self, from: data) {
-            metadata = decoded
-        }
-
-        return GraphNode(
-            id: row["id"],
-            nodeType: NodeType(rawValue: row["node_type"]) ?? .concept,
-            name: row["name"],
-            description: row["description"],
-            canonicalName: row["canonical_name"],
-            sourceDocId: row["source_doc_id"],
-            courseId: row["course_id"],
-            confidence: row["confidence"] ?? 1.0,
-            metadata: metadata,
-            createdAt: iso8601Formatter.date(from: row["created_at"] ?? "") ?? Date(),
-            updatedAt: iso8601Formatter.date(from: row["updated_at"] ?? "") ?? Date()
-        )
+        return rows.map(NodeRepository.nodeFromRow)
     }
 }

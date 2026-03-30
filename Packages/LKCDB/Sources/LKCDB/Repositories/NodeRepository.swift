@@ -18,17 +18,17 @@ public struct NodeRepository: Sendable {
         return formatter
     }()
 
-    private static func dateToString(_ date: Date) -> String {
+    public static func dateToString(_ date: Date) -> String {
         iso8601Formatter.string(from: date)
     }
 
-    private static func stringToDate(_ string: String) -> Date {
+    public static func stringToDate(_ string: String) -> Date {
         iso8601Formatter.date(from: string) ?? Date()
     }
 
     // MARK: - Row Mapping
 
-    private static func nodeFromRow(_ row: Row) -> GraphNode {
+    public static func nodeFromRow(_ row: Row) -> GraphNode {
         let metadataString: String? = row["metadata"]
         var metadata: [String: String]?
         if let metadataString,

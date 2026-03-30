@@ -8,43 +8,7 @@ public struct OutlineQuery: Sendable {
 
     public init() {}
 
-    // MARK: - Date Formatting
-
-    private static let iso8601Formatter: ISO8601DateFormatter = {
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        return formatter
-    }()
-
-    private static func stringToDate(_ string: String) -> Date {
-        iso8601Formatter.date(from: string) ?? Date()
-    }
-
     // MARK: - Row Mapping
-
-    private static func nodeFromRow(_ row: Row) -> GraphNode {
-        let metadataString: String? = row["metadata"]
-        var metadata: [String: String]?
-        if let metadataString,
-           let data = metadataString.data(using: .utf8),
-           let decoded = try? JSONDecoder().decode([String: String].self, from: data) {
-            metadata = decoded
-        }
-
-        return GraphNode(
-            id: row["id"],
-            nodeType: NodeType(rawValue: row["node_type"]) ?? .concept,
-            name: row["name"],
-            description: row["description"],
-            canonicalName: row["canonical_name"],
-            sourceDocId: row["source_doc_id"],
-            courseId: row["course_id"],
-            confidence: row["confidence"] ?? 1.0,
-            metadata: metadata,
-            createdAt: stringToDate(row["created_at"]),
-            updatedAt: stringToDate(row["updated_at"])
-        )
-    }
 
     private static func edgeFromRow(_ row: Row) -> GraphEdge {
         let metadataString: String? = row["metadata"]
@@ -65,8 +29,8 @@ public struct OutlineQuery: Sendable {
             confidence: row["confidence"] ?? 1.0,
             sourceDocId: row["source_doc_id"],
             metadata: metadata,
-            createdAt: stringToDate(row["created_at"]),
-            updatedAt: stringToDate(row["updated_at"])
+            createdAt: NodeRepository.NodeRepository.stringToDate(row["created_at"]),
+            updatedAt: NodeRepository.NodeRepository.stringToDate(row["updated_at"])
         )
     }
 
@@ -87,8 +51,8 @@ public struct OutlineQuery: Sendable {
             rawText: row["raw_text"],
             pageCount: row["page_count"],
             wordCount: row["word_count"],
-            ingestedAt: stringToDate(row["ingested_at"]),
-            updatedAt: stringToDate(row["updated_at"])
+            ingestedAt: NodeRepository.stringToDate(row["ingested_at"]),
+            updatedAt: NodeRepository.stringToDate(row["updated_at"])
         )
     }
 
@@ -118,7 +82,7 @@ public struct OutlineQuery: Sendable {
                 """,
             arguments: [courseId]
         )
-        let nodes = nodeRows.map(Self.nodeFromRow)
+        let nodes = nodeRows.map(NodeRepository.nodeFromRow)
 
         let edgeRows = try Row.fetchAll(
             db,

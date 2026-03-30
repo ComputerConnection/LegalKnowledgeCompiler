@@ -11,44 +11,6 @@ public struct SemanticSearch: Sendable {
 
     public init() {}
 
-    // MARK: - Date Formatting
-
-    private static let iso8601Formatter: ISO8601DateFormatter = {
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        return formatter
-    }()
-
-    private static func stringToDate(_ string: String) -> Date {
-        iso8601Formatter.date(from: string) ?? Date()
-    }
-
-    // MARK: - Row Mapping
-
-    private static func nodeFromRow(_ row: Row) -> GraphNode {
-        let metadataString: String? = row["metadata"]
-        var metadata: [String: String]?
-        if let metadataString,
-           let data = metadataString.data(using: .utf8),
-           let decoded = try? JSONDecoder().decode([String: String].self, from: data) {
-            metadata = decoded
-        }
-
-        return GraphNode(
-            id: row["id"],
-            nodeType: NodeType(rawValue: row["node_type"]) ?? .concept,
-            name: row["name"],
-            description: row["description"],
-            canonicalName: row["canonical_name"],
-            sourceDocId: row["source_doc_id"],
-            courseId: row["course_id"],
-            confidence: row["confidence"] ?? 1.0,
-            metadata: metadata,
-            createdAt: stringToDate(row["created_at"]),
-            updatedAt: stringToDate(row["updated_at"])
-        )
-    }
-
     // MARK: - Float Array <-> BLOB Conversion
 
     private static func dataToFloats(_ data: Data) -> [Float] {
@@ -125,7 +87,7 @@ public struct SemanticSearch: Sendable {
             )
 
             for row in ftsRows {
-                let node = Self.nodeFromRow(row)
+                let node = NodeRepository.nodeFromRow(row)
                 let ftsRank: Double = row["fts_rank"] ?? 0.0
                 // FTS5 rank is negative (more negative = more relevant), normalize to 0..1
                 // by using abs and inverting so higher = better
@@ -190,7 +152,7 @@ public struct SemanticSearch: Sendable {
                         arguments: [sourceId]
                     )
                     if let nodeRow = nodeRows.first {
-                        let node = Self.nodeFromRow(nodeRow)
+                        let node = NodeRepository.nodeFromRow(nodeRow)
                         scoreMap[sourceId] = (ftsScore: 0.0, vectorScore: similarity, node: node)
                     }
                 }
